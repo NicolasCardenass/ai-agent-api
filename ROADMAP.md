@@ -1,0 +1,22 @@
+# Roadmap
+
+- [x] Project setup: uv, ruff, mypy, pytest, README and roadmap
+- [ ] FastAPI skeleton with `/health` and settings (pydantic-settings, `.env.example`)
+- [ ] Tool interface: name, description and typed arguments with JSON Schema, plus a registry
+- [ ] Calculator tool with a safe expression evaluator
+- [ ] Notes tool backed by SQLite
+- [ ] Weather tool (Open-Meteo) with an HTTP client that can be mocked in tests
+- [ ] Currency conversion tool (Frankfurter exchange rates)
+- [ ] LLM provider interface with tool calling and a scripted mock provider
+- [ ] OpenAI provider (function calling)
+- [ ] Anthropic provider (tool use)
+- [ ] Agent loop: plan, call tools, observe results, answer — with a step limit and error handling
+- [ ] `POST /agent/run` returning the answer and the full step trace
+- [ ] Streaming every step with Server-Sent Events
+- [ ] Run history: store runs and steps, `GET /runs/{id}`
+- [ ] API key authentication and rate limiting
+- [ ] Playground page to try the agent and inspect its trace
+- [ ] Docker and docker-compose
+- [ ] CI (ruff, mypy, pytest with coverage, Docker build)
+- [ ] Evaluation script: tool-selection accuracy on scripted scenarios
+- [ ] Final README
