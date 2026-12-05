@@ -37,6 +37,16 @@ uv run ruff check .     # lint
 uv run mypy             # type-check (strict)
 ```
 
+Run the API (the mock provider works without any API key):
+
+```bash
+cp .env.example .env
+uv run uvicorn agent_api.main:app --reload
+```
+
+Then open http://localhost:8000/docs for the interactive API documentation. Settings are read from
+environment variables prefixed with `AGENT_API_` (see [`.env.example`](./.env.example)).
+
 ## License
 
 [MIT](./LICENSE) © Nicolas Cardenas

@@ -1,7 +1,7 @@
 # Roadmap
 
 - [x] Project setup: uv, ruff, mypy, pytest, README and roadmap
-- [ ] FastAPI skeleton with `/health` and settings (pydantic-settings, `.env.example`)
+- [x] FastAPI skeleton with `/health` and settings (pydantic-settings, `.env.example`)
 - [ ] Tool interface: name, description and typed arguments with JSON Schema, plus a registry
 - [ ] Calculator tool with a safe expression evaluator
 - [ ] Notes tool backed by SQLite
