@@ -2,7 +2,7 @@
 
 - [x] Project setup: uv, ruff, mypy, pytest, README and roadmap
 - [x] FastAPI skeleton with `/health` and settings (pydantic-settings, `.env.example`)
-- [ ] Tool interface: name, description and typed arguments with JSON Schema, plus a registry
+- [x] Tool interface: name, description and typed arguments with JSON Schema, plus a registry
 - [ ] Calculator tool with a safe expression evaluator
 - [ ] Notes tool backed by SQLite
 - [ ] Weather tool (Open-Meteo) with an HTTP client that can be mocked in tests
