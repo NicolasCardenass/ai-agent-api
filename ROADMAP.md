@@ -4,7 +4,7 @@
 - [x] FastAPI skeleton with `/health` and settings (pydantic-settings, `.env.example`)
 - [x] Tool interface: name, description and typed arguments with JSON Schema, plus a registry
 - [x] Calculator tool with a safe expression evaluator
-- [ ] Notes tool backed by SQLite
+- [x] Notes tool backed by SQLite
 - [ ] Weather tool (Open-Meteo) with an HTTP client that can be mocked in tests
 - [ ] Currency conversion tool (Frankfurter exchange rates)
 - [ ] LLM provider interface with tool calling and a scripted mock provider
