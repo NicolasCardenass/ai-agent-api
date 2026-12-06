@@ -6,7 +6,7 @@
 - [x] Calculator tool with a safe expression evaluator
 - [x] Notes tool backed by SQLite
 - [x] Weather tool (Open-Meteo) with an HTTP client that can be mocked in tests
-- [ ] Currency conversion tool (Frankfurter exchange rates)
+- [x] Currency conversion tool (Frankfurter exchange rates)
 - [ ] LLM provider interface with tool calling and a scripted mock provider
 - [ ] OpenAI provider (function calling)
 - [ ] Anthropic provider (tool use)
