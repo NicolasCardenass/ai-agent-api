@@ -8,7 +8,7 @@
 - [x] Weather tool (Open-Meteo) with an HTTP client that can be mocked in tests
 - [x] Currency conversion tool (Frankfurter exchange rates)
 - [x] LLM provider interface with tool calling and a scripted mock provider
-- [ ] OpenAI provider (function calling)
+- [x] OpenAI provider (function calling)
 - [ ] Anthropic provider (tool use)
 - [ ] Agent loop: plan, call tools, observe results, answer — with a step limit and error handling
 - [ ] `POST /agent/run` returning the answer and the full step trace
