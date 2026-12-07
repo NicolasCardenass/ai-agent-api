@@ -7,7 +7,7 @@
 - [x] Notes tool backed by SQLite
 - [x] Weather tool (Open-Meteo) with an HTTP client that can be mocked in tests
 - [x] Currency conversion tool (Frankfurter exchange rates)
-- [ ] LLM provider interface with tool calling and a scripted mock provider
+- [x] LLM provider interface with tool calling and a scripted mock provider
 - [ ] OpenAI provider (function calling)
 - [ ] Anthropic provider (tool use)
 - [ ] Agent loop: plan, call tools, observe results, answer — with a step limit and error handling
