@@ -44,7 +44,31 @@ cp .env.example .env
 uv run uvicorn agent_api.main:app --reload
 ```
 
-Then open http://localhost:8000/docs for the interactive API documentation. Settings are read from
+Ask the agent something:
+
+```bash
+curl -s -X POST http://localhost:8000/agent/run \
+  -H 'Content-Type: application/json' \
+  -d '{"question": "What is 15% of 1280?"}'
+```
+
+The response has the answer and every step that produced it:
+
+```json
+{
+  "run_id": "run_3f9c2a71b0de",
+  "status": "completed",
+  "answer": "15% of 1280 = 192.",
+  "usage": { "input_tokens": 412, "output_tokens": 38 },
+  "steps": [
+    { "type": "model_step", "index": 1, "tool_calls": [{ "name": "calculator", "arguments": { "expression": "1280 * 0.15" } }] },
+    { "type": "tool_step", "index": 2, "name": "calculator", "result": { "ok": true, "output": { "result": 192 } } },
+    { "type": "model_step", "index": 3, "text": "15% of 1280 = 192." }
+  ]
+}
+```
+
+Open http://localhost:8000/docs for the interactive API documentation. Settings are read from
 environment variables prefixed with `AGENT_API_` (see [`.env.example`](./.env.example)).
 
 ## License

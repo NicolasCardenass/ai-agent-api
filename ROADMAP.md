@@ -11,7 +11,7 @@
 - [x] OpenAI provider (function calling)
 - [x] Anthropic provider (tool use)
 - [x] Agent loop: plan, call tools, observe results, answer — with a step limit and error handling
-- [ ] `POST /agent/run` returning the answer and the full step trace
+- [x] `POST /agent/run` returning the answer and the full step trace
 - [ ] Streaming every step with Server-Sent Events
 - [ ] Run history: store runs and steps, `GET /runs/{id}`
 - [ ] API key authentication and rate limiting
