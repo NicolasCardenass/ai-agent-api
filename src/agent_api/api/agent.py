@@ -1,11 +1,13 @@
 """Agent endpoints."""
 
+from collections.abc import AsyncIterator
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from agent_api.agent import Agent, RunResult
+from agent_api.agent import Agent, AgentEvent, RunResult
 from agent_api.dependencies import get_agent, get_tools
 from agent_api.llm.base import Message
 from agent_api.tools import ToolRegistry, ToolSpec
@@ -34,6 +36,37 @@ class RunRequest(BaseModel):
 async def run_agent(body: RunRequest, agent: Annotated[Agent, Depends(get_agent)]) -> RunResult:
     """Run the agent to completion and return its answer with the full step trace."""
     return await agent.run(body.question, body.history_messages())
+
+
+def format_sse(event: AgentEvent) -> str:
+    """One Server-Sent Event: the event type as its name and the JSON payload as data."""
+    return f"event: {event.type}\ndata: {event.model_dump_json()}\n\n"
+
+
+@router.post(
+    "/agent/stream",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"text/event-stream": {}}, "description": "Server-Sent Events"}},
+)
+async def stream_agent(
+    body: RunRequest, agent: Annotated[Agent, Depends(get_agent)]
+) -> StreamingResponse:
+    """Run the agent and stream each step as it happens.
+
+    Events: `run_started`, then `model_step` / `tool_step` as they complete, and finally
+    `run_finished` with the answer.
+    """
+
+    async def events() -> AsyncIterator[str]:
+        async for event in agent.stream(body.question, body.history_messages()):
+            yield format_sse(event)
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        # Disable caching and proxy buffering so events reach the client immediately.
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.get("/tools")

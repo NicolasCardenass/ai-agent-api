@@ -68,6 +68,51 @@ The response has the answer and every step that produced it:
 }
 ```
 
+To watch the agent work in real time, use the streaming endpoint. It sends
+[Server-Sent Events](https://developer.mozilla.org/docs/Web/API/Server-sent_events) as each step
+finishes:
+
+```bash
+curl -N -X POST http://localhost:8000/agent/stream \
+  -H 'Content-Type: application/json' \
+  -d '{"question": "Convert 250 USD to BRL"}'
+```
+
+```text
+event: run_started
+data: {"type": "run_started", "run_id": "run_8d0e…", "provider": "mock", "tools": ["calculator", …]}
+
+event: model_step
+data: {"type": "model_step", "index": 1, "tool_calls": [{"name": "convert_currency", …}]}
+
+event: tool_step
+data: {"type": "tool_step", "index": 2, "name": "convert_currency", "result": {"ok": true, …}}
+
+event: run_finished
+data: {"type": "run_finished", "status": "completed", "answer": "250 USD is …"}
+```
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant A as Agent
+    participant L as LLM
+    participant T as Tools
+    C->>A: POST /agent/stream
+    A-->>C: run_started
+    loop until the model answers (max. steps)
+        A->>L: conversation + tool schemas
+        L-->>A: text and/or tool calls
+        A-->>C: model_step
+        par each tool call
+            A->>T: validated arguments
+            T-->>A: result or error
+        end
+        A-->>C: tool_step (one per call)
+    end
+    A-->>C: run_finished (answer, token usage)
+```
+
 Open http://localhost:8000/docs for the interactive API documentation. Settings are read from
 environment variables prefixed with `AGENT_API_` (see [`.env.example`](./.env.example)).
 

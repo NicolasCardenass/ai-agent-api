@@ -12,7 +12,7 @@
 - [x] Anthropic provider (tool use)
 - [x] Agent loop: plan, call tools, observe results, answer — with a step limit and error handling
 - [x] `POST /agent/run` returning the answer and the full step trace
-- [ ] Streaming every step with Server-Sent Events
+- [x] Streaming every step with Server-Sent Events
 - [ ] Run history: store runs and steps, `GET /runs/{id}`
 - [ ] API key authentication and rate limiting
 - [ ] Playground page to try the agent and inspect its trace
