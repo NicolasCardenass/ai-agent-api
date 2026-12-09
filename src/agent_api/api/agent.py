@@ -1,5 +1,6 @@
 """Agent endpoints."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from typing import Annotated, Literal
 
@@ -7,9 +8,18 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from agent_api.agent import Agent, AgentEvent, RunResult
-from agent_api.dependencies import get_agent, get_tools
+from agent_api.agent import (
+    Agent,
+    AgentEvent,
+    ModelStep,
+    RunFinished,
+    RunResult,
+    RunStarted,
+    ToolStep,
+)
+from agent_api.dependencies import Resources, get_agent, get_resources, get_tools
 from agent_api.llm.base import Message
+from agent_api.storage.runs import StoredRun, now
 from agent_api.tools import ToolRegistry, ToolSpec
 
 router = APIRouter(tags=["agent"])
@@ -33,9 +43,22 @@ class RunRequest(BaseModel):
 
 
 @router.post("/agent/run")
-async def run_agent(body: RunRequest, agent: Annotated[Agent, Depends(get_agent)]) -> RunResult:
+async def run_agent(
+    body: RunRequest,
+    agent: Annotated[Agent, Depends(get_agent)],
+    resources: Annotated[Resources, Depends(get_resources)],
+) -> RunResult:
     """Run the agent to completion and return its answer with the full step trace."""
-    return await agent.run(body.question, body.history_messages())
+    created_at = now()
+    result = await agent.run(body.question, body.history_messages())
+    record = StoredRun(
+        **result.model_dump(),
+        question=body.question,
+        provider=agent.provider.name,
+        created_at=created_at,
+    )
+    await asyncio.to_thread(resources.runs.save, "default", record)
+    return result
 
 
 def format_sse(event: AgentEvent) -> str:
@@ -49,7 +72,9 @@ def format_sse(event: AgentEvent) -> str:
     responses={200: {"content": {"text/event-stream": {}}, "description": "Server-Sent Events"}},
 )
 async def stream_agent(
-    body: RunRequest, agent: Annotated[Agent, Depends(get_agent)]
+    body: RunRequest,
+    agent: Annotated[Agent, Depends(get_agent)],
+    resources: Annotated[Resources, Depends(get_resources)],
 ) -> StreamingResponse:
     """Run the agent and stream each step as it happens.
 
@@ -58,7 +83,29 @@ async def stream_agent(
     """
 
     async def events() -> AsyncIterator[str]:
+        created_at = now()
+        provider = agent.provider.name
+        steps: list[ModelStep | ToolStep] = []
         async for event in agent.stream(body.question, body.history_messages()):
+            if isinstance(event, ModelStep | ToolStep):
+                steps.append(event)
+            elif isinstance(event, RunStarted):
+                provider = event.provider
+            elif isinstance(event, RunFinished):
+                # Save before the last event so the run is in the history once the client sees it.
+                record = StoredRun(
+                    run_id=event.run_id,
+                    question=body.question,
+                    status=event.status,
+                    answer=event.answer,
+                    error=event.error,
+                    provider=provider,
+                    usage=event.usage,
+                    duration_ms=event.duration_ms,
+                    created_at=created_at,
+                    steps=steps,
+                )
+                await asyncio.to_thread(resources.runs.save, "default", record)
             yield format_sse(event)
 
     return StreamingResponse(

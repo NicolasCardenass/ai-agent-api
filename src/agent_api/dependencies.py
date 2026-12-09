@@ -9,6 +9,7 @@ from fastapi import Depends, Request
 from agent_api.agent import Agent
 from agent_api.config import Settings
 from agent_api.llm.base import LLMProvider
+from agent_api.storage.runs import RunStore
 from agent_api.tools import ToolRegistry
 from agent_api.tools.calculator import CalculatorTool
 from agent_api.tools.currency import CurrencyTool
@@ -24,6 +25,7 @@ class Resources:
     provider: LLMProvider
     http: httpx.AsyncClient
     notes: NoteStore
+    runs: RunStore
 
 
 def get_resources(request: Request) -> Resources:

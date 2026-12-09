@@ -11,10 +11,12 @@ from pydantic import BaseModel
 
 from agent_api import __version__
 from agent_api.api import agent as agent_routes
+from agent_api.api import runs as run_routes
 from agent_api.config import Settings, get_settings
 from agent_api.dependencies import Resources
 from agent_api.llm.base import LLMProvider
 from agent_api.llm.factory import build_provider
+from agent_api.storage.runs import RunStore
 from agent_api.tools.notes import NoteStore
 
 
@@ -42,6 +44,7 @@ def create_app(settings: Settings | None = None, provider: LLMProvider | None = 
                 provider=llm,
                 http=http,
                 notes=NoteStore(settings.data_dir / "notes.db"),
+                runs=RunStore(settings.data_dir / "runs.db"),
             )
             yield
 
@@ -59,6 +62,7 @@ def create_app(settings: Settings | None = None, provider: LLMProvider | None = 
     )
     app.dependency_overrides[get_settings] = lambda: settings
     app.include_router(agent_routes.router)
+    app.include_router(run_routes.router)
 
     @app.get("/health", tags=["meta"])
     def health(current: Settings = Depends(get_settings)) -> Health:  # noqa: B008

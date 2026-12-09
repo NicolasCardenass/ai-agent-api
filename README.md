@@ -113,6 +113,10 @@ sequenceDiagram
     A-->>C: run_finished (answer, token usage)
 ```
 
+Every run is saved with its full trace. `GET /runs` lists past runs (newest first, paginated) and
+`GET /runs/{run_id}` returns one with all its steps, which helps when debugging why the agent gave
+a particular answer.
+
 Open http://localhost:8000/docs for the interactive API documentation. Settings are read from
 environment variables prefixed with `AGENT_API_` (see [`.env.example`](./.env.example)).
 

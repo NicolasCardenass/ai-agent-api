@@ -13,7 +13,7 @@
 - [x] Agent loop: plan, call tools, observe results, answer — with a step limit and error handling
 - [x] `POST /agent/run` returning the answer and the full step trace
 - [x] Streaming every step with Server-Sent Events
-- [ ] Run history: store runs and steps, `GET /runs/{id}`
+- [x] Run history: store runs and steps, `GET /runs/{id}`
 - [ ] API key authentication and rate limiting
 - [ ] Playground page to try the agent and inspect its trace
 - [ ] Docker and docker-compose
