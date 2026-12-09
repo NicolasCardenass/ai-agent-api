@@ -16,6 +16,7 @@ from agent_api.config import Settings, get_settings
 from agent_api.dependencies import Resources
 from agent_api.llm.base import LLMProvider
 from agent_api.llm.factory import build_provider
+from agent_api.ratelimit import RateLimiter
 from agent_api.storage.runs import RunStore
 from agent_api.tools.notes import NoteStore
 
@@ -45,6 +46,7 @@ def create_app(settings: Settings | None = None, provider: LLMProvider | None = 
                 http=http,
                 notes=NoteStore(settings.data_dir / "notes.db"),
                 runs=RunStore(settings.data_dir / "runs.db"),
+                limiter=RateLimiter(settings.rate_limit_per_minute),
             )
             yield
 

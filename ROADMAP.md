@@ -14,7 +14,7 @@
 - [x] `POST /agent/run` returning the answer and the full step trace
 - [x] Streaming every step with Server-Sent Events
 - [x] Run history: store runs and steps, `GET /runs/{id}`
-- [ ] API key authentication and rate limiting
+- [x] API key authentication and rate limiting
 - [ ] Playground page to try the agent and inspect its trace
 - [ ] Docker and docker-compose
 - [ ] CI (ruff, mypy, pytest with coverage, Docker build)

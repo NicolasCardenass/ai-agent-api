@@ -1,14 +1,14 @@
 """Shared resources (LLM provider, HTTP client, note store) and per-request agents."""
 
 from dataclasses import dataclass
-from typing import Annotated
 
 import httpx2 as httpx
-from fastapi import Depends, Request
+from fastapi import Request
 
 from agent_api.agent import Agent
 from agent_api.config import Settings
 from agent_api.llm.base import LLMProvider
+from agent_api.ratelimit import RateLimiter
 from agent_api.storage.runs import RunStore
 from agent_api.tools import ToolRegistry
 from agent_api.tools.calculator import CalculatorTool
@@ -26,6 +26,7 @@ class Resources:
     http: httpx.AsyncClient
     notes: NoteStore
     runs: RunStore
+    limiter: RateLimiter
 
 
 def get_resources(request: Request) -> Resources:
@@ -45,12 +46,8 @@ def build_tools(resources: Resources, owner: str = "default") -> ToolRegistry:
     )
 
 
-def get_tools(resources: Annotated[Resources, Depends(get_resources)]) -> ToolRegistry:
-    return build_tools(resources)
-
-
-def get_agent(
-    resources: Annotated[Resources, Depends(get_resources)],
-    tools: Annotated[ToolRegistry, Depends(get_tools)],
-) -> Agent:
-    return Agent(resources.provider, tools, max_steps=resources.settings.max_steps)
+def make_agent(resources: Resources, owner: str) -> Agent:
+    """An agent whose tools act on behalf of ``owner`` (e.g. their own notes)."""
+    return Agent(
+        resources.provider, build_tools(resources, owner), max_steps=resources.settings.max_steps
+    )

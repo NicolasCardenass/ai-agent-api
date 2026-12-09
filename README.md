@@ -117,6 +117,15 @@ Every run is saved with its full trace. `GET /runs` lists past runs (newest firs
 `GET /runs/{run_id}` returns one with all its steps, which helps when debugging why the agent gave
 a particular answer.
 
+### Authentication and limits
+
+Set `AGENT_API_API_KEYS` to a JSON object of client names and keys, e.g.
+`{"web": "k_3c9…", "cli": "k_81a…"}`, and send the key in the `X-API-Key` header (or as a
+`Bearer` token). Each client only sees its own runs and notes, and agent runs are rate limited
+per client (`AGENT_API_RATE_LIMIT_PER_MINUTE`, 20 by default). Over the limit the API answers
+`429` with a `Retry-After` header. Without keys, authentication is off for local development;
+in production (`AGENT_API_ENVIRONMENT=production`) the API refuses to start without them.
+
 Open http://localhost:8000/docs for the interactive API documentation. Settings are read from
 environment variables prefixed with `AGENT_API_` (see [`.env.example`](./.env.example)).
 
