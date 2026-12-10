@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Agent API · Playground</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%227%22 fill=%22%237c9cff%22/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --border: #2a2f3a; --text: #e6e8ee; --muted: #9aa3b2;
+    --accent: #7c9cff; --ok: #4ade80; --err: #f87171; --tool: #fbbf24;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--border); }
+  header h1 { font-size: 16px; margin: 0; }
+  header span { color: var(--muted); font-size: 13px; }
+  header a { margin-left: auto; color: var(--accent); font-size: 13px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; max-width: 1180px; margin: 0 auto; padding: 20px 24px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  textarea, input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font: inherit; }
+  textarea { min-height: 76px; resize: vertical; }
+  textarea:focus, input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .row { display: flex; gap: 10px; align-items: end; margin-top: 12px; }
+  .row > div { flex: 1; }
+  button { background: var(--accent); color: #0b0d12; border: 0; border-radius: 8px; padding: 10px 18px; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .examples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .examples button { background: transparent; color: var(--muted); border: 1px solid var(--border); font-weight: 400; padding: 6px 10px; font-size: 13px; }
+  .examples button:hover { color: var(--text); border-color: var(--accent); }
+  #timeline { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }
+  .step { border-left: 3px solid var(--border); padding: 8px 12px; background: var(--panel); border-radius: 0 8px 8px 0; }
+  .step.model { border-color: var(--accent); }
+  .step.tool { border-color: var(--tool); }
+  .step.tool.failed { border-color: var(--err); }
+  .step.final { border-color: var(--ok); }
+  .step h3 { margin: 0 0 4px; font-size: 13px; display: flex; gap: 8px; align-items: baseline; }
+  .step h3 small { color: var(--muted); font-weight: 400; }
+  .step p { margin: 4px 0; line-height: 1.5; white-space: pre-wrap; }
+  pre { margin: 6px 0 0; padding: 8px 10px; background: var(--bg); border-radius: 6px; overflow-x: auto; font-size: 12px; color: #c9d1e3; }
+  .answer { font-size: 16px; }
+  .error { color: var(--err); }
+  #runs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  #runs button { width: 100%; text-align: left; background: transparent; color: var(--text); border: 1px solid var(--border); font-weight: 400; padding: 8px 10px; font-size: 13px; }
+  #runs button:hover { border-color: var(--accent); }
+  #runs small { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }
+  aside h2 { font-size: 13px; margin: 0 0 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .empty { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>AI Agent API</h1>
+  <span id="provider">Playground</span>
+  <a href="/docs">API docs →</a>
+</header>
+<main>
+  <section>
+    <form class="panel" id="ask">
+      <label for="question">Question</label>
+      <textarea id="question" required maxlength="4000" placeholder="Ask something that needs a tool…"></textarea>
+      <div class="examples" aria-label="Examples">
+        <button type="button">What is (1280 * 0.15) + 42?</button>
+        <button type="button">What's the weather in Lisbon?</button>
+        <button type="button">Convert 250 USD to BRL</button>
+        <button type="button">Remember that the demo is on Friday</button>
+        <button type="button">List my notes</button>
+      </div>
+      <div class="row">
+        <div>
+          <label for="key">API key <span class="empty">(only if the server requires one)</span></label>
+          <input id="key" type="password" autocomplete="off" placeholder="X-API-Key">
+        </div>
+        <button id="run" type="submit">Run agent</button>
+      </div>
+    </form>
+    <div id="timeline" aria-live="polite"></div>
+  </section>
+  <aside class="panel">
+    <h2>Recent runs</h2>
+    <ul id="runs"><li class="empty">No runs yet.</li></ul>
+  </aside>
+</main>
+<template id="step">
+  <div class="step"><h3><span class="title"></span><small class="meta"></small></h3><div class="body"></div></div>
+</template>
+<script>
+const $ = (selector) => document.querySelector(selector);
+const timeline = $("#timeline");
+const keyInput = $("#key");
+keyInput.value = sessionStorage.getItem("agent-api-key") ?? "";
+
+function headers() {
+  const key = keyInput.value.trim();
+  sessionStorage.setItem("agent-api-key", key);
+  return { "Content-Type": "application/json", ...(key ? { "X-API-Key": key } : {}) };
+}
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function json(value) { return element("pre", JSON.stringify(value, null, 2)); }
+
+function addStep(kind, title, meta, children) {
+  const node = $("#step").content.firstElementChild.cloneNode(true);
+  node.classList.add(...kind.split(" "));
+  node.querySelector(".title").textContent = title;
+  node.querySelector(".meta").textContent = meta;
+  node.querySelector(".body").append(...children);
+  timeline.append(node);
+}
+
+const tokens = (usage) => `${usage.input_tokens} in · ${usage.output_tokens} out tokens`;
+
+// Renders one event; used for live streams and for runs loaded from history.
+function render(event) {
+  switch (event.type) {
+    case "run_started":
+      $("#provider").textContent = `Provider: ${event.provider}`;
+      break;
+    case "model_step": {
+      const parts = [];
+      if (event.text) parts.push(element("p", event.text));
+      for (const call of event.tool_calls) parts.push(element("p", `→ calls ${call.name}`), json(call.arguments));
+      addStep("model", `#${event.index} Model`, `${event.duration_ms} ms · ${tokens(event.usage)}`, parts);
+      break;
+    }
+    case "tool_step": {
+      const { ok, output, error } = event.result;
+      addStep(ok ? "tool" : "tool failed", `#${event.index} ${event.name}`, `${event.duration_ms} ms`, [
+        json(event.arguments),
+        ok ? json(output) : element("p", error, "error"),
+      ]);
+      break;
+    }
+    case "run_finished":
+      addStep("final", event.status === "completed" ? "Answer" : `Stopped: ${event.status}`,
+        `${event.duration_ms} ms · ${tokens(event.usage)}`,
+        [element("p", event.answer, "answer"), ...(event.error ? [element("p", event.error, "error")] : [])]);
+      break;
+  }
+}
+
+// EventSource only supports GET, so read the POST response stream and split it into events.
+async function stream(question) {
+  const response = await fetch("/agent/stream", { method: "POST", headers: headers(), body: JSON.stringify({ question }) });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    const detail = typeof body.detail === "string" ? body.detail : `Request failed (${response.status})`;
+    addStep("tool failed", "Error", String(response.status), [element("p", detail, "error")]);
+    return;
+  }
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    let boundary;
+    while ((boundary = buffer.indexOf("\n\n")) >= 0) {
+      const block = buffer.slice(0, boundary);
+      buffer = buffer.slice(boundary + 2);
+      const data = block.split("\n").find((line) => line.startsWith("data: "));
+      if (data) render(JSON.parse(data.slice(6)));
+    }
+  }
+}
+
+async function loadRuns() {
+  const response = await fetch("/runs?limit=15", { headers: headers() });
+  if (!response.ok) return;
+  const { items } = await response.json();
+  const list = $("#runs");
+  list.replaceChildren();
+  if (!items.length) list.append(element("li", "No runs yet.", "empty"));
+  for (const run of items) {
+    const button = element("button", run.question);
+    button.type = "button";
+    button.append(element("small", `${run.status} · ${new Date(run.created_at).toLocaleTimeString()}`));
+    button.addEventListener("click", () => showRun(run.run_id));
+    const item = element("li");
+    item.append(button);
+    list.append(item);
+  }
+}
+
+async function showRun(runId) {
+  const response = await fetch(`/runs/${encodeURIComponent(runId)}`, { headers: headers() });
+  if (!response.ok) return;
+  const run = await response.json();
+  timeline.replaceChildren();
+  $("#question").value = run.question;
+  render({ type: "run_started", provider: run.provider });
+  run.steps.forEach(render);
+  render({ ...run, type: "run_finished" });
+}
+
+$("#ask").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const question = $("#question").value.trim();
+  if (!question) return;
+  $("#run").disabled = true;
+  timeline.replaceChildren();
+  try {
+    await stream(question);
+  } catch (error) {
+    addStep("tool failed", "Error", "", [element("p", String(error), "error")]);
+  } finally {
+    $("#run").disabled = false;
+    loadRuns();
+  }
+});
+
+document.querySelectorAll(".examples button").forEach((button) =>
+  button.addEventListener("click", () => { $("#question").value = button.textContent; $("#question").focus(); }));
+keyInput.addEventListener("change", loadRuns);
+loadRuns();
+</script>
+</body>
+</html>

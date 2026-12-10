@@ -3,10 +3,12 @@
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from importlib.resources import files
 
 import httpx2 as httpx
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from agent_api import __version__
@@ -65,6 +67,13 @@ def create_app(settings: Settings | None = None, provider: LLMProvider | None = 
     app.dependency_overrides[get_settings] = lambda: settings
     app.include_router(agent_routes.router)
     app.include_router(run_routes.router)
+
+    playground = files("agent_api").joinpath("static/playground.html").read_text(encoding="utf-8")
+
+    @app.get("/", response_class=HTMLResponse, include_in_schema=False)
+    def playground_page() -> str:
+        """A small page to try the agent and watch each step stream in."""
+        return playground
 
     @app.get("/health", tags=["meta"])
     def health(current: Settings = Depends(get_settings)) -> Health:  # noqa: B008

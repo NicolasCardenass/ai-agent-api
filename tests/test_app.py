@@ -30,3 +30,11 @@ def test_settings_reject_invalid_values(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setenv("AGENT_API_MAX_STEPS", "0")
     with pytest.raises(ValidationError):
         Settings(_env_file=None)  # type: ignore[call-arg]
+
+
+def test_serves_the_playground(client: TestClient) -> None:
+    response = client.get("/")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert "/agent/stream" in response.text
+    assert "/" not in client.get("/openapi.json").json()["paths"]

@@ -44,7 +44,12 @@ cp .env.example .env
 uv run uvicorn agent_api.main:app --reload
 ```
 
-Ask the agent something:
+Open http://localhost:8000 for the **playground**: ask a question and watch each model call and
+tool call stream in, with timings and token usage, or reopen a past run from the history.
+
+![Playground](docs/playground.png)
+
+Or ask the agent from the command line:
 
 ```bash
 curl -s -X POST http://localhost:8000/agent/run \
