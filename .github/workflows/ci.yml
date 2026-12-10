@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, types and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Check formatting
+        run: uv run ruff format --check .
+
+      - name: Type-check
+        run: uv run mypy src tests
+
+      # Fails below 95% coverage (see [tool.coverage.report] in pyproject.toml).
+      - name: Tests with coverage
+        run: uv run pytest --cov --cov-report=term
+
+  docker:
+    name: Docker image smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: checks
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build image
+        run: docker build --tag ai-agent-api:ci .
+
+      - name: Start container
+        run: |
+          docker run --detach --name agent --publish 8000:8000 \
+            --env 'AGENT_API_API_KEYS={"ci": "ci-only-key"}' ai-agent-api:ci
+          for attempt in $(seq 1 30); do
+            curl --fail --silent http://localhost:8000/health && exit 0
+            sleep 1
+          done
+          exit 1
+
+      - name: Smoke test
+        run: |
+          # Without a key the API refuses the request...
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            -X POST http://localhost:8000/agent/run -H 'Content-Type: application/json' \
+            -d '{"question": "What is 2 + 2?"}')" = "401"
+          # ...and with one, the mock provider answers through the calculator tool.
+          curl --fail --silent -X POST http://localhost:8000/agent/run \
+            -H 'X-API-Key: ci-only-key' -H 'Content-Type: application/json' \
+            -d '{"question": "What is 2 + 2?"}' | grep -q '"answer":"2 + 2 = 4."'
+          curl --fail --silent --output /dev/null http://localhost:8000/
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker logs agent
+
+      - name: Stop container
+        if: always()
+        run: docker rm --force agent

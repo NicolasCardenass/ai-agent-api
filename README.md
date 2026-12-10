@@ -1,5 +1,7 @@
 # AI Agent API
 
+[![CI](https://github.com/NicolasCardenass/ai-agent-api/actions/workflows/ci.yml/badge.svg)](https://github.com/NicolasCardenass/ai-agent-api/actions/workflows/ci.yml)
+
 > 🇧🇷 Resumo em português no [final deste arquivo](#resumo-em-português).
 
 **An LLM agent behind a REST API.** Ask a question in plain language and the agent decides which

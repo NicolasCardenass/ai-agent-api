@@ -17,6 +17,6 @@
 - [x] API key authentication and rate limiting
 - [x] Playground page to try the agent and inspect its trace
 - [x] Docker and docker-compose
-- [ ] CI (ruff, mypy, pytest with coverage, Docker build)
+- [x] CI (ruff, mypy, pytest with coverage, Docker build)
 - [ ] Evaluation script: tool-selection accuracy on scripted scenarios
 - [ ] Final README
