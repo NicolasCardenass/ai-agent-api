@@ -134,6 +134,18 @@ in production (`AGENT_API_ENVIRONMENT=production`) the API refuses to start with
 Open http://localhost:8000/docs for the interactive API documentation. Settings are read from
 environment variables prefixed with `AGENT_API_` (see [`.env.example`](./.env.example)).
 
+## Docker
+
+```bash
+cp .env.example .env   # set AGENT_API_API_KEYS and, optionally, an LLM provider and key
+docker compose up --build
+```
+
+The image is a two-stage build: uv installs the locked dependencies into a virtual environment, and
+the runtime stage copies only that environment into a slim Python image that runs as a non-root
+user. Notes and run history live in the `/data` volume, and a health check polls `/health`. The
+container runs in production mode, so it won't start without API keys.
+
 ## License
 
 [MIT](./LICENSE) © Nicolas Cardenas

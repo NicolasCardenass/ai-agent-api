@@ -1,0 +1,21 @@
+# Run the API with persistent storage:
+#   cp .env.example .env    # set AGENT_API_API_KEYS (required in production) and a provider
+#   docker compose up --build
+# Playground: http://localhost:8000 · API docs: http://localhost:8000/docs
+
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      AGENT_API_API_KEYS: ${AGENT_API_API_KEYS:?Set AGENT_API_API_KEYS in .env, e.g. {"me":"a-long-random-key"}}
+    volumes:
+      - agent-data:/data
+    restart: unless-stopped
+
+volumes:
+  agent-data:

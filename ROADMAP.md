@@ -16,7 +16,7 @@
 - [x] Run history: store runs and steps, `GET /runs/{id}`
 - [x] API key authentication and rate limiting
 - [x] Playground page to try the agent and inspect its trace
-- [ ] Docker and docker-compose
+- [x] Docker and docker-compose
 - [ ] CI (ruff, mypy, pytest with coverage, Docker build)
 - [ ] Evaluation script: tool-selection accuracy on scripted scenarios
 - [ ] Final README
