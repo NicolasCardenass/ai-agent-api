@@ -19,4 +19,4 @@
 - [x] Docker and docker-compose
 - [x] CI (ruff, mypy, pytest with coverage, Docker build)
 - [x] Evaluation script: tool-selection accuracy on scripted scenarios
-- [ ] Final README
+- [x] Final README

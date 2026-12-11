@@ -9,24 +9,60 @@ tools to use — calculator, notes, weather, currency conversion — calls them,
 answers. Every step (the model's reasoning request, each tool call and its result) is recorded and
 streamed, so you can see exactly how an answer was produced.
 
-> 🚧 Work in progress — see the [roadmap](./ROADMAP.md).
+![Playground](docs/playground.png)
 
-## Planned features
+## Highlights
 
-- Tool calling with **OpenAI**, **Anthropic** or a scripted **mock** provider (no API key needed).
-- Tools with typed arguments: their JSON Schema is generated from Python type hints.
-- An agent loop with a step limit, where tool errors become observations instead of crashes.
-- `POST /agent/run` for a complete trace and Server-Sent Events to stream each step live.
-- Run history, API key authentication and rate limiting.
+- **Provider-agnostic agent loop.** The agent asks the model, runs the tools it requests
+  (concurrently when there are several), feeds the results back and repeats until it has an
+  answer or hits the step limit. OpenAI, Anthropic and an offline mock provider sit behind one
+  interface, chosen with an environment variable.
+- **Typed tools.** Each tool declares its arguments as a Pydantic model, which yields both the JSON
+  Schema sent to the model and the validation of what the model sends back. Invalid arguments,
+  timeouts and failures come back to the model as errors it can recover from.
+- **Observable runs.** Every model call and tool call is a step with its duration and token usage,
+  returned by `POST /agent/run`, streamed live by `POST /agent/stream` (Server-Sent Events) and
+  stored for `GET /runs/{id}`.
+- **Ready to deploy.** API keys with per-client data isolation and rate limiting, a Docker image
+  that refuses to start in production without keys, and CI with a 95% coverage floor and a
+  container smoke test.
+- **Measured.** An evaluation script scores tool selection, arguments and answers on scripted
+  scenarios, so models and prompts can be compared with numbers.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    client([Client / playground]) -->|POST /agent/run · /agent/stream| api[FastAPI]
+    api --> auth[API key + rate limit]
+    auth --> agent[Agent loop]
+    agent <-->|messages + tool specs| llm{{LLM provider<br/>OpenAI · Anthropic · mock}}
+    agent -->|validated calls| registry[Tool registry]
+    registry --> calc[calculator]
+    registry --> notes[notes]
+    registry --> weather[get_weather]
+    registry --> fx[convert_currency]
+    notes --> db[(SQLite)]
+    weather -.-> meteo[Open-Meteo]
+    fx -.-> frank[Frankfurter]
+    agent -->|trace| runs[(Run history<br/>SQLite)]
+```
+
+| Tool               | What it does                                                         |
+| ------------------ | -------------------------------------------------------------------- |
+| `calculator`       | Exact arithmetic with a safe `ast`-based evaluator (no `eval`)       |
+| `notes`            | Add, list, search and delete notes, private to each API key          |
+| `get_weather`      | Current conditions and a daily forecast from Open-Meteo              |
+| `convert_currency` | Latest or historical reference rates from Frankfurter, using Decimal |
 
 ## Tech stack
 
-| Area      | Technologies                         |
-| --------- | ------------------------------------ |
-| API       | Python 3.12, FastAPI, Pydantic       |
-| LLMs      | OpenAI and Anthropic SDKs, mock      |
-| Storage   | SQLite                               |
-| Tooling   | uv, ruff, mypy (strict), pytest      |
+| Area      | Technologies                                         |
+| --------- | ---------------------------------------------------- |
+| API       | Python 3.12, FastAPI, Pydantic, Server-Sent Events   |
+| LLMs      | OpenAI and Anthropic SDKs (tool calling), mock       |
+| Storage   | SQLite                                               |
+| Tooling   | uv, ruff, mypy (strict), pytest, Docker, GitHub Actions |
 
 ## Getting started
 
@@ -48,8 +84,6 @@ uv run uvicorn agent_api.main:app --reload
 
 Open http://localhost:8000 for the **playground**: ask a question and watch each model call and
 tool call stream in, with timings and token usage, or reopen a past run from the history.
-
-![Playground](docs/playground.png)
 
 Or ask the agent from the command line:
 
@@ -199,7 +233,20 @@ container runs in production mode, so it won't start without API keys.
 
 ## Resumo em português
 
-**AI Agent API** é uma API REST com um agente de LLM: você faz uma pergunta em linguagem natural e o
-agente decide quais ferramentas usar (calculadora, notas, clima, conversão de moedas), chama cada uma,
-lê os resultados e responde. Cada passo fica registrado e pode ser acompanhado em tempo real via
-streaming. Projeto em desenvolvimento; o progresso está no [roadmap](./ROADMAP.md).
+**AI Agent API** é uma API REST com um agente de LLM. Você faz uma pergunta em linguagem natural e o
+agente decide quais ferramentas usar (calculadora, notas, clima e conversão de moedas), executa cada
+uma, lê os resultados e responde.
+
+- **Ciclo do agente independente de fornecedor:** funciona com OpenAI, Anthropic ou um modelo
+  "mock" offline, trocando só uma variável de ambiente.
+- **Ferramentas tipadas:** os argumentos de cada ferramenta são um modelo Pydantic, que gera o
+  JSON Schema enviado ao LLM e valida o que ele devolve; erros viram mensagens para o modelo
+  corrigir, não exceções.
+- **Execuções observáveis:** cada passo (chamada ao modelo ou a uma ferramenta) tem duração e uso
+  de tokens, é transmitido ao vivo via Server-Sent Events e fica salvo no histórico.
+- **Pronto para produção:** chaves de API com isolamento de dados por cliente, limite de
+  requisições, imagem Docker e CI com cobertura mínima de 95%.
+- **Avaliação:** um script mede a precisão na escolha de ferramentas em cenários definidos, para
+  comparar modelos com números.
+
+Para testar: `uv sync`, `uv run uvicorn agent_api.main:app` e abra http://localhost:8000.
