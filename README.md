@@ -136,6 +136,49 @@ in production (`AGENT_API_ENVIRONMENT=production`) the API refuses to start with
 Open http://localhost:8000/docs for the interactive API documentation. Settings are read from
 environment variables prefixed with `AGENT_API_` (see [`.env.example`](./.env.example)).
 
+## Evaluation
+
+`evals/scenarios.json` holds questions with the tools the agent should call, the arguments they
+need and text the answer must contain. The evaluation runs every scenario through the real agent
+with offline tools (fixed weather and exchange-rate data, a temporary notes database), so results
+change only with the model:
+
+```bash
+uv run python -m agent_api.evaluation                          # mock provider
+AGENT_API_LLM_PROVIDER=openai AGENT_API_OPENAI_API_KEY=sk-... \
+  uv run python -m agent_api.evaluation --output report.json   # a real model
+```
+
+It reports tool-selection, argument and answer accuracy, model calls per question, tokens and
+latency. The rule-based mock provider sets the baseline, and its misses (word problems,
+paraphrased requests, general knowledge) are exactly what a real LLM is for:
+
+```text
+Provider: mock · 12 scenarios
+
+scenario             tools  args   answer  called
+math-percent         ✓      ✓      ✓       calculator
+math-expression      ✓      ✓      ✓       calculator
+math-sqrt            ✓      ✓      ✓       calculator
+math-words           ✗      ✓      ✗       —
+weather-city         ✓      ✓      ✓       get_weather
+weather-country      ✗      ✓      ✗       —
+currency-basic       ✓      ✓      ✓       convert_currency
+currency-words       ✗      ✗      ✓       —
+notes-add            ✓      ✓      ✓       notes
+notes-list           ✓      ✓      ✓       notes
+no-tool-greeting     ✓      ✓      ✓       —
+no-tool-fact         ✓      ✓      ✗       —
+
+Tool selection accuracy: 75%
+Argument accuracy:       92%
+Answer accuracy:         75%
+Pass rate:               67%
+Mean model calls:        1.58
+Total tokens:            2921
+Median duration:         2 ms
+```
+
 ## Docker
 
 ```bash

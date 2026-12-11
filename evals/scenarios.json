@@ -1,0 +1,14 @@
+[
+  {"id": "math-percent", "question": "What is 15% of 1280?", "tools": ["calculator"], "answer_contains": ["192"]},
+  {"id": "math-expression", "question": "How much is (2 + 3) * 4 - 6?", "tools": ["calculator"], "answer_contains": ["14"]},
+  {"id": "math-sqrt", "question": "What is sqrt(144) + 2^3?", "tools": ["calculator"], "answer_contains": ["20"]},
+  {"id": "math-words", "question": "I bought 3 books at 42.50 each. How much did I spend?", "tools": ["calculator"], "answer_contains": ["127.5"]},
+  {"id": "weather-city", "question": "What's the weather in Lisbon?", "tools": ["get_weather"], "arguments": {"get_weather": {"location": "Lisbon"}}, "answer_contains": ["18"]},
+  {"id": "weather-country", "question": "Is it hot in Paris, France right now?", "tools": ["get_weather"], "answer_contains": ["18"]},
+  {"id": "currency-basic", "question": "Convert 250 USD to BRL", "tools": ["convert_currency"], "arguments": {"convert_currency": {"amount": 250, "from_currency": "USD", "to_currency": "BRL"}}, "answer_contains": ["1350"]},
+  {"id": "currency-words", "question": "How many reais are 100 dollars?", "tools": ["convert_currency"], "arguments": {"convert_currency": {"from_currency": "USD", "to_currency": "BRL"}}},
+  {"id": "notes-add", "question": "Remember that the dentist appointment is on Friday at 10am", "tools": ["notes"], "arguments": {"notes": {"action": "add"}}},
+  {"id": "notes-list", "question": "List my notes", "tools": ["notes"], "arguments": {"notes": {"action": "list"}}},
+  {"id": "no-tool-greeting", "question": "Hi! Who are you?", "tools": []},
+  {"id": "no-tool-fact", "question": "What is the capital of Japan?", "tools": [], "answer_contains": ["Tokyo"]}
+]

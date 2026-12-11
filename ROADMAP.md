@@ -18,5 +18,5 @@
 - [x] Playground page to try the agent and inspect its trace
 - [x] Docker and docker-compose
 - [x] CI (ruff, mypy, pytest with coverage, Docker build)
-- [ ] Evaluation script: tool-selection accuracy on scripted scenarios
+- [x] Evaluation script: tool-selection accuracy on scripted scenarios
 - [ ] Final README

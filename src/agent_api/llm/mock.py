@@ -24,7 +24,8 @@ def _estimate_tokens(text: str) -> int:
     return max(1, len(text) // 4)
 
 
-_EXPRESSION = re.compile(r"[\d.()+\-*/^%\s]{3,}|(?:sqrt|log|sin|cos)\([^)]*\)")
+_EXPRESSION = re.compile(r"(?:[\d.()+\-*/^%\s]|sqrt|log10|log|sin|cos|tan|pi)+")
+_PERCENT_OF = re.compile(r"(\d+(?:\.\d+)?)\s*%\s*of\s*(\d+(?:\.\d+)?)", re.I)
 _WEATHER = re.compile(
     r"weather (?:in|for|at) ([\w\s,.'-]+?)(?:\?|$| today| tomorrow| this week)", re.I
 )
@@ -88,7 +89,9 @@ class MockProvider:
                     to_currency=match.group(3).upper(),
                 )
             ]
-        expression = max(_EXPRESSION.findall(question), key=len, default="").strip()
+        if match := _PERCENT_OF.search(question):
+            return [_call("calculator", expression=f"{match.group(2)} * {match.group(1)} / 100")]
+        expression = max(_EXPRESSION.findall(question), key=len, default="").strip(" ?.")
         if re.search(r"\d", expression) and re.search(r"[+\-*/^%(]", expression):
             return [_call("calculator", expression=expression)]
         return []
