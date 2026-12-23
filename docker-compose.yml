@@ -12,6 +12,9 @@ services:
       - path: .env
         required: false
     environment:
+      # Overrides .env, whose relative path is for running outside Docker: in the container
+      # only the volume is writable by the non-root user.
+      AGENT_API_DATA_DIR: /data
       AGENT_API_API_KEYS: ${AGENT_API_API_KEYS:?Set AGENT_API_API_KEYS in .env, e.g. {"me":"a-long-random-key"}}
     volumes:
       - agent-data:/data

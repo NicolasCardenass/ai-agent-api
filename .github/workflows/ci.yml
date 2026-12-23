@@ -46,7 +46,7 @@ jobs:
         run: uv run pytest --cov --cov-report=term
 
   docker:
-    name: Docker image smoke test
+    name: Docker Compose smoke test
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: checks
@@ -58,18 +58,18 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Build image
-        run: docker build --tag ai-agent-api:ci .
-
-      - name: Start container
+      # The steps from the README, with the example API key uncommented.
+      - name: Create .env from the example
         run: |
-          docker run --detach --name agent --publish 8000:8000 \
-            --env 'AGENT_API_API_KEYS={"ci": "ci-only-key"}' ai-agent-api:ci
-          for attempt in $(seq 1 30); do
-            curl --fail --silent http://localhost:8000/health && exit 0
-            sleep 1
-          done
-          exit 1
+          cp .env.example .env
+          sed -i 's/^# \(AGENT_API_API_KEYS=\)/\1/' .env
+          grep '^AGENT_API_API_KEYS={"web": "change-me"}$' .env
+
+      - name: Build image
+        run: docker compose build
+
+      - name: Start the stack
+        run: docker compose up --detach --wait --wait-timeout 90
 
       - name: Smoke test
         run: |
@@ -79,14 +79,22 @@ jobs:
             -d '{"question": "What is 2 + 2?"}')" = "401"
           # ...and with one, the mock provider answers through the calculator tool.
           curl --fail --silent -X POST http://localhost:8000/agent/run \
-            -H 'X-API-Key: ci-only-key' -H 'Content-Type: application/json' \
-            -d '{"question": "What is 2 + 2?"}' | grep -q '"answer":"2 + 2 = 4."'
+            -H 'X-API-Key: change-me' -H 'Content-Type: application/json' \
+            -d '{"question": "What is 2 + 2?"}' | grep '"answer":"2 + 2 = 4."'
           curl --fail --silent --output /dev/null http://localhost:8000/
+
+      - name: Run history survives a new container
+        run: |
+          # Removes the containers but keeps the named volume, where the history must be.
+          docker compose down
+          docker compose up --detach --wait --wait-timeout 90
+          curl --fail --silent -H 'X-API-Key: change-me' http://localhost:8000/runs \
+            | grep '"question":"What is 2 + 2?"'
 
       - name: Show logs on failure
         if: failure()
-        run: docker logs agent
+        run: docker compose logs
 
-      - name: Stop container
+      - name: Stop the stack
         if: always()
-        run: docker rm --force agent
+        run: docker compose down --volumes
