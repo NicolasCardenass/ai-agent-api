@@ -1,12 +1,14 @@
 """Providers that work without an API key: a rule-based planner and a scripted fake.
 
-``MockProvider`` recognises a few request patterns (math, weather, currency,
-notes) so the API can be demoed and tested end to end offline. It is not a
-language model: anything it doesn't recognise gets a short explanation.
+``MockProvider`` recognises a few request patterns (math, dates, weather,
+currency, notes) so the API can be demoed and tested end to end offline. It is
+not a language model: anything it doesn't recognise gets a short explanation,
+which is better than a wrong answer from a half-understood question.
 """
 
 import json
 import re
+from datetime import date, timedelta
 from itertools import count
 from typing import Any
 
@@ -25,15 +27,73 @@ def _estimate_tokens(text: str) -> int:
 
 
 _EXPRESSION = re.compile(r"(?:[\d.()+\-*/^%\s]|sqrt|log10|log|sin|cos|tan|pi)+")
-_PERCENT_OF = re.compile(r"(\d+(?:\.\d+)?)\s*%\s*of\s*(\d+(?:\.\d+)?)", re.I)
+# An operator between two operands, or a function call: "15%" or "-19" alone is not math.
+_ARITHMETIC = re.compile(
+    r"[\w)]\s*(?:\*\*|//|[+\-*/^%])\s*[\w(.+\-]|(?:sqrt|log10|log|sin|cos|tan)\s*\("
+)
+_PERCENT_OF = re.compile(
+    r"%\s*(?:of|de|do|da)\s*(?=[\d(]|(?:sqrt|log10|log|sin|cos|tan)\s*\(|pi\b)", re.I
+)
+_FUNCTION_WITH_COMMA = re.compile(r"[a-zA-Z]\s*\([^)]*,")
+
+_NUMBER = re.compile(r"\d[\d.,]*\d")
+_ENGLISH_NUMBER = re.compile(r"[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
+_PORTUGUESE_NUMBER = re.compile(r"[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?")
+_PORTUGUESE = re.compile(r"\b(?:quantos?|qual|converta|converter|para|mais|menos)\b|%\s*de\b", re.I)
+
+_DATE = re.compile(r"\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}/\d{1,2}/\d{4}\b")
+_DATE_SHIFT = re.compile(
+    r"\b(\d{4}-\d{2}-\d{2})\s*(plus|mais|\+|minus|menos|-)\s*(\d+)\s*(?:days?|dias?)[\s?.!]*$", re.I
+)
 _WEATHER = re.compile(
     r"weather (?:in|for|at) ([\w\s,.'-]+?)(?:\?|$| today| tomorrow| this week)", re.I
 )
-_CURRENCY = re.compile(r"([\d.,]+)\s*([a-z]{3})\s+(?:to|in|into)\s+([a-z]{3})\b", re.I)
+_CURRENCY = re.compile(r"(?<![\d.,])(\d[\d.,]*)\s*([a-z]{3})\s+(?:to|in|into)\s+([a-z]{3})\b", re.I)
 _REMEMBER = re.compile(r"(?:remember|note down|save a note)(?: that)?[:,]?\s+(.+)", re.I)
 _LIST_NOTES = re.compile(
     r"\b(?:my notes|list (?:my )?notes|what did i (?:ask you to )?remember)\b", re.I
 )
+
+
+def _read_number(text: str, *, portuguese: bool) -> str | None:
+    """Normalise "1,250.50" or "1.250,50" to "1250.50"; ``None`` if it is not a number.
+
+    "1.250" is ambiguous, so the format of the question's language is tried first.
+    """
+    formats = [(_ENGLISH_NUMBER, ",", "."), (_PORTUGUESE_NUMBER, ".", ",")]
+    for pattern, thousands, decimal in reversed(formats) if portuguese else formats:
+        if pattern.fullmatch(text):
+            return text.replace(thousands, "").replace(decimal, ".")
+    return None
+
+
+def _find_expression(question: str) -> str | None:
+    """The arithmetic in a question, ready for the calculator."""
+    if _DATE.search(question):
+        return None  # 2024-12-22 is not a subtraction
+    if not _FUNCTION_WITH_COMMA.search(question):  # in log(8, 2) the comma separates arguments
+        portuguese = bool(_PORTUGUESE.search(question))
+        question = _NUMBER.sub(
+            lambda match: _read_number(match[0], portuguese=portuguese) or match[0], question
+        )
+    question = _PERCENT_OF.sub(" / 100 * ", question)
+    expression = max(_EXPRESSION.findall(question), key=len, default="").strip(" ?.")
+    return expression if _ARITHMETIC.search(expression) else None
+
+
+def _shift_date(question: str) -> str | None:
+    """Answer "2024-12-22 minus 5 days"."""
+    match = _DATE_SHIFT.search(question)
+    if not match:
+        return None
+    start, operator, days = match.groups()
+    sign = "+" if operator.lower() in ("plus", "mais", "+") else "-"
+    unit = "1 day" if days == "1" else f"{days} days"
+    try:
+        result = date.fromisoformat(start) + timedelta(days=int(f"{sign}{days}"))
+    except (ValueError, OverflowError):
+        return f"I can't work out {start} {sign} {unit}: the date is invalid or out of range."
+    return f"{start} {sign} {unit} = {result.isoformat()}."
 
 
 class MockProvider:
@@ -61,9 +121,11 @@ class MockProvider:
         if calls:
             return LLMResponse(tool_calls=calls, usage=Usage(input_tokens=prompt, output_tokens=20))
 
-        text = (
+        # No tool handles dates, so date shifts are answered here.
+        text = _shift_date(question) or (
             "I'm the offline mock model, so I only understand a few requests: math "
-            '("what is 12 * 7?"), weather ("weather in Lisbon"), currency ("100 USD to BRL") '
+            '("what is 12 * 7?"), dates ("2024-12-22 minus 5 days"), '
+            'weather ("weather in Lisbon"), currency ("100 USD to BRL") '
             'and notes ("remember that...", "list my notes"). Configure OpenAI or Anthropic '
             "for real conversations."
         )
@@ -80,19 +142,19 @@ class MockProvider:
         if match := _WEATHER.search(question):
             return [_call("get_weather", location=match.group(1).strip())]
         if match := _CURRENCY.search(question):
-            amount = float(match.group(1).replace(",", ""))
+            portuguese = bool(_PORTUGUESE.search(question))
+            amount = _read_number(match.group(1), portuguese=portuguese)
+            if amount is None:
+                return []
             return [
                 _call(
                     "convert_currency",
-                    amount=amount,
+                    amount=float(amount),
                     from_currency=match.group(2).upper(),
                     to_currency=match.group(3).upper(),
                 )
             ]
-        if match := _PERCENT_OF.search(question):
-            return [_call("calculator", expression=f"{match.group(2)} * {match.group(1)} / 100")]
-        expression = max(_EXPRESSION.findall(question), key=len, default="").strip(" ?.")
-        if re.search(r"\d", expression) and re.search(r"[+\-*/^%(]", expression):
+        if expression := _find_expression(question):
             return [_call("calculator", expression=expression)]
         return []
 

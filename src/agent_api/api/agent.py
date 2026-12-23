@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from agent_api.agent import (
     AgentEvent,
@@ -31,7 +31,10 @@ class HistoryMessage(BaseModel):
 
 
 class RunRequest(BaseModel):
-    question: str = Field(min_length=1, max_length=4000, examples=["What is 15% of 1,280?"])
+    # Surrounding spaces are removed first, so a blank question is rejected as empty.
+    question: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
+    ] = Field(examples=["What is 15% of 1,280?"])
     history: list[HistoryMessage] = Field(
         default_factory=list,
         max_length=20,

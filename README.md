@@ -11,6 +11,9 @@ streamed, so you can see exactly how an answer was produced.
 
 ![Playground](docs/playground.png)
 
+*The playground running offline with the mock provider: fixed rules, not a language model
+([what that means](#without-a-model-key)).*
+
 ## Highlights
 
 - **Provider-agnostic agent loop.** The agent asks the model, runs the tools it requests
@@ -75,7 +78,7 @@ uv run ruff check .     # lint
 uv run mypy             # type-check (strict)
 ```
 
-Run the API (the mock provider works without any API key):
+Run the API (no model key needed, see [below](#without-a-model-key)):
 
 ```bash
 cp .env.example .env
@@ -93,21 +96,43 @@ curl -s -X POST http://localhost:8000/agent/run \
   -d '{"question": "What is 15% of 1280?"}'
 ```
 
-The response has the answer and every step that produced it:
+The response has the answer and every step that produced it (shortened, from the mock provider):
 
 ```json
 {
   "run_id": "run_3f9c2a71b0de",
   "status": "completed",
-  "answer": "15% of 1280 = 192.",
-  "usage": { "input_tokens": 412, "output_tokens": 38 },
+  "answer": "15 / 100 * 1280 = 192.",
+  "usage": { "input_tokens": 243, "output_tokens": 25 },
   "steps": [
-    { "type": "model_step", "index": 1, "tool_calls": [{ "name": "calculator", "arguments": { "expression": "1280 * 0.15" } }] },
+    { "type": "model_step", "index": 1, "tool_calls": [{ "name": "calculator", "arguments": { "expression": "15 / 100 * 1280" } }] },
     { "type": "tool_step", "index": 2, "name": "calculator", "result": { "ok": true, "output": { "result": 192 } } },
-    { "type": "model_step", "index": 3, "text": "15% of 1280 = 192." }
+    { "type": "model_step", "index": 3, "text": "15 / 100 * 1280 = 192." }
   ]
 }
 ```
+
+### Without a model key
+
+By default the API uses the **mock provider, which is not an AI model**. It is a handful of
+regular expressions that recognise simple requests and call at most one tool per question, so
+you can try the API without an account and the tests are repeatable.
+
+- **What it understands:** arithmetic and percentages ("What is 15% of 1280?", "Quanto é 15% de
+  1280?"), adding or subtracting days ("2024-12-22 minus 5 days"), "weather in Lisbon", "250 USD to
+  BRL" and "remember that…" / "list my notes". Anything else gets a message saying so. Weather and
+  currency need internet access, because those tools call the real services.
+- **What is real:** everything around the model, such as the agent loop, tool validation and
+  execution, streaming, run history, API keys and rate limits. Its token counts are estimates.
+- **What you won't see:** a model reasoning, choosing between tools, combining several in one
+  answer or holding a conversation. For that, set a provider and its key in `.env`:
+
+```bash
+AGENT_API_LLM_PROVIDER=openai        # or anthropic, with AGENT_API_ANTHROPIC_API_KEY
+AGENT_API_OPENAI_API_KEY=sk-...
+```
+
+### Streaming
 
 To watch the agent work in real time, use the streaming endpoint. It sends
 [Server-Sent Events](https://developer.mozilla.org/docs/Web/API/Server-sent_events) as each step
@@ -209,8 +234,8 @@ Argument accuracy:       92%
 Answer accuracy:         75%
 Pass rate:               67%
 Mean model calls:        1.58
-Total tokens:            2921
-Median duration:         2 ms
+Total tokens:            2961
+Median duration:         3 ms
 ```
 
 ## Docker
@@ -249,4 +274,7 @@ uma, lê os resultados e responde.
 - **Avaliação:** um script mede a precisão na escolha de ferramentas em cenários definidos, para
   comparar modelos com números.
 
-Para testar: `uv sync`, `uv run uvicorn agent_api.main:app` e abra http://localhost:8000.
+Para testar: `uv sync`, `uv run uvicorn agent_api.main:app` e abra http://localhost:8000. Sem chave
+de um fornecedor, quem responde é o "mock", que **não é um modelo de IA**: são regras fixas que
+reconhecem pedidos simples, como "Quanto é 15% de 1280?", e chamam no máximo uma ferramenta por
+pergunta. Para ver um LLM decidindo, configure OpenAI ou Anthropic no `.env`.

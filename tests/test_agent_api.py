@@ -77,12 +77,34 @@ def test_mock_provider_answers_without_an_api_key(client: TestClient) -> None:
     [
         {},
         {"question": ""},
+        {"question": " \n\t "},
         {"question": "x" * 4001},
         {"question": "hi", "history": [{"role": "tool", "content": "x"}]},
     ],
 )
 def test_validates_the_request(client: TestClient, payload: dict[str, object]) -> None:
     assert client.post("/agent/run", json=payload).status_code == 422
+
+
+def test_trims_the_question(client: TestClient) -> None:
+    run = client.post("/agent/run", json={"question": "  What is 2 + 2?\n"}).json()
+    assert client.get(f"/runs/{run['run_id']}").json()["question"] == "What is 2 + 2?"
+
+
+@pytest.mark.parametrize(
+    ("question", "answer"),
+    [
+        ("What is 15% of 1280?", "15 / 100 * 1280 = 192."),
+        ("Quanto é 15% de 1280?", "15 / 100 * 1280 = 192."),
+        ("What is 2024-12-22 minus 5 days?", "2024-12-22 - 5 days = 2024-12-17."),
+    ],
+)
+def test_mock_provider_answers_percentages_and_dates(
+    client: TestClient, question: str, answer: str
+) -> None:
+    body = client.post("/agent/run", json={"question": question}).json()
+    assert body["status"] == "completed"
+    assert body["answer"] == answer
 
 
 def test_lists_tools(client: TestClient) -> None:

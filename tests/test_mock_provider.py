@@ -5,6 +5,7 @@ import pytest
 
 from agent_api.llm import LLMResponse, Message, MockProvider, ScriptedProvider, Usage
 from agent_api.tools.base import ToolSpec
+from agent_api.tools.calculator import evaluate
 
 TOOLS = [
     ToolSpec(name=name, description="", parameters={})
@@ -46,6 +47,87 @@ def test_plans_tool_calls(question: str, tool: str, arguments: dict[str, object]
     assert response.text == ""
     assert [(call.name, call.arguments) for call in response.tool_calls] == [(tool, arguments)]
     assert response.tool_calls[0].id.startswith("call_")
+
+
+@pytest.mark.parametrize(
+    ("question", "result"),
+    [
+        ("What is 15% of 1280?", 192),
+        ("Quanto é 15% de 1280?", 192),
+        ("Quanto é 12,5% de 1.280,00?", 160),
+        ("Quanto é 15% de 1.280?", 192),
+        ("What is 15% of 1,280?", 192),
+        # The rest of the expression counts too.
+        ("What is 15% of 1280 + 10?", 202),
+        ("What is 15% of (100 + 20)?", 18),
+        ("What is 17 % 5?", 2),
+        # Thousands and decimal separators in both formats.
+        ("What is 2,500 * 3?", 7500),
+        ("Quanto é 2,5 * 4?", 10),
+        ("What is 1.250 * 2?", 2.5),
+        ("What is 0.125 * 8?", 1),
+    ],
+)
+def test_math_questions_reach_the_right_result(question: str, result: float) -> None:
+    [call] = plan(question).tool_calls
+    assert call.name == "calculator"
+    assert evaluate(call.arguments["expression"]) == pytest.approx(result)
+
+
+@pytest.mark.parametrize(
+    ("question", "amount"),
+    [
+        ("Convert 1,250.50 USD to BRL", 1250.5),
+        ("Convert 1.250,50 USD to BRL", 1250.5),
+        ("Convert 12,50 USD to BRL", 12.5),
+        ("Convert 1.5 USD to BRL", 1.5),
+    ],
+)
+def test_reads_amounts_in_both_number_formats(question: str, amount: float) -> None:
+    [call] = plan(question).tool_calls
+    assert call.arguments["amount"] == amount
+
+
+@pytest.mark.parametrize(
+    ("question", "answer"),
+    [
+        ("What is 2024-12-22 minus 5 days?", "2024-12-22 - 5 days = 2024-12-17."),
+        ("Quanto é 2024-12-22 menos 5 dias?", "2024-12-22 - 5 days = 2024-12-17."),
+        ("2024-12-30 + 5 days", "2024-12-30 + 5 days = 2025-01-04."),
+        ("2024-03-01 minus 1 day", "2024-03-01 - 1 day = 2024-02-29."),  # leap year
+        ("2023-03-01 minus 1 day", "2023-03-01 - 1 day = 2023-02-28."),
+    ],
+)
+def test_shifts_dates(question: str, answer: str) -> None:
+    response = plan(question)
+    assert response.tool_calls == []
+    assert response.text == answer
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["2024-02-30 minus 5 days", "0001-01-01 minus 5 days", "2024-12-22 plus 99999999999999 days"],
+)
+def test_reports_impossible_dates(question: str) -> None:
+    assert "invalid or out of range" in plan(question).text
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Is 2024-12-22 a Sunday?",
+        "22/12/2024 menos 5 dias",
+        "2024-12-22 minus 5 days plus 3 days",
+        "How many days between 2024-12-17 and 2024-12-22?",
+        "What is a 15% tip?",
+        "How many covid-19 cases were there?",
+        "Convert 1.2.3 USD to BRL",
+    ],
+)
+def test_admits_what_it_does_not_understand(question: str) -> None:
+    response = plan(question)
+    assert response.tool_calls == []
+    assert "offline mock model" in response.text
 
 
 def test_explains_its_limits_for_other_questions() -> None:
